@@ -1,26 +1,89 @@
-# BankGL
+# BankGL — Core Banking and General Ledger Simulation
 
-Core Banking and General Ledger Simulation using Go, PostgreSQL and Docker.
+A hands-on banking application built with Go, PostgreSQL and Docker Compose.
 
-BankGL is a small educational banking application demonstrating how
-customer transactions generate double-entry accounting journals and
-how those journals contribute to General Ledger balances.
+**Workshop duration:** Approximately 45 minutes  
+**Environment:** Google Cloud Shell  
+**Repository:** https://github.com/priandoyo/bankgl
 
-## 1. Technology Stack
+---
 
-- Go: REST API and banking logic
-- PostgreSQL: Persistent database
-- Docker: Application container
-- Docker Compose: Application and database orchestration
-- cURL: API testing
+## 1. Workshop Overview
 
-## 2. Architecture
+BankGL is a simplified Core Banking and General Ledger simulation designed to demonstrate how customer banking transactions generate accounting journals and contribute to General Ledger balances.
 
-The application has three main functional components:
+Participants will learn how a banking transaction moves through several layers:
 
-### Core Banking
+1. Core Banking processes customer transactions.
+2. The Accounting Engine generates double-entry journal entries.
+3. PostgreSQL stores the accounting records.
+4. The General Ledger calculates account balances.
+5. Accounting reconciliation verifies debit and credit equality.
 
-Manages customer accounts and banking transactions.
+### Learning Objectives
+
+By the end of this workshop, participants should understand:
+
+- How a simple Core Banking API works.
+- How deposits, withdrawals and transfers are processed.
+- How double-entry accounting is implemented in software.
+- How customer subledger balances are calculated.
+- How General Ledger balances are derived.
+- How SQL can inspect and validate accounting records.
+- How Go applications run inside Docker containers.
+- How PostgreSQL provides persistent data storage.
+- How to manage source code using Git and GitHub.
+
+## 2. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Go | Application programming language |
+| PostgreSQL 16 | Relational database |
+| Docker | Application containerization |
+| Docker Compose | Container orchestration |
+| Git | Source code version control |
+| GitHub | Source code repository |
+| Google Cloud Shell | Cloud-based development environment |
+| cURL | API testing |
+| SQL | Database inspection and reconciliation |
+
+### Architecture
+
+```text
+                 Users / API Clients
+                         |
+                         | HTTP / JSON
+                         |
+                  Core Banking API
+                     (Go :8080)
+                         |
+             +-----------+-----------+
+             |                       |
+       Banking Logic          Accounting Engine
+             |                       |
+             |                Double-entry Journals
+             |                       |
+             +-----------+-----------+
+                         |
+                    PostgreSQL
+                       :5432
+                         |
+              +----------+----------+
+              |                     |
+        Customer Accounts      Journal Entries
+        (Subledger)                  |
+                                    |
+                             General Ledger
+                                    |
+                             GL Reconciliation
+```
+
+### Main Components
+
+**Core Banking**
+
+Responsible for customer banking operations:
 
 - Customer management
 - Balance inquiry
@@ -28,340 +91,955 @@ Manages customer accounts and banking transactions.
 - Withdrawal
 - Transfer
 
-### Accounting Engine
+**Accounting Engine**
 
-Generates and validates double-entry accounting journals.
+Responsible for generating and validating double-entry journals.
 
 Every posted transaction must satisfy:
 
-Total Debit = Total Credit
+`Total Debit = Total Credit`
 
-### General Ledger
+**General Ledger**
 
-Calculates balances from accounting journal entries.
+Calculates account balances from accounting journal entries.
+
+The simulation includes:
 
 - Cash on Hand
 - Customer Deposits
 
 ## 3. Project Structure
 
-    bankgl/
-    ├── main.go
-    ├── database.go
-    ├── handlers.go
-    ├── banking.go
-    ├── accounting.go
-    ├── gl.go
-    ├── accounting_test.go
-    ├── schema.sql
-    ├── seed.sql
-    ├── go.mod
-    ├── go.sum
-    ├── Dockerfile
-    ├── docker-compose.yml
-    ├── .env.example
-    ├── .gitignore
-    └── README.md
+```text
+bankgl/
+├── main.go
+├── database.go
+├── handlers.go
+├── banking.go
+├── accounting.go
+├── gl.go
+├── accounting_test.go
+├── schema.sql
+├── seed.sql
+├── go.mod
+├── go.sum
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example
+├── .gitignore
+└── README.md
+```
 
-## 4. Database Design
+### Important Files
 
-The simulation uses two main tables.
-
-### accounts
-
-Stores both customer accounts and GL accounts.
-
-| Account ID | Name | Type |
-|---|---|---|
-| GL-CASH | Cash on Hand | GL |
-| GL-DEPOSITS | Customer Deposits | GL |
-| C001 | Adi | CUSTOMER |
-| C002 | Budi | CUSTOMER |
-| C003 | Citra | CUSTOMER |
-
-Customer accounts are linked to the Customer Deposits control account
-using parent_gl_id.
-
-### transactions
-
-Stores individual debit and credit journal lines.
-
-Each financial transaction has a transaction_id shared by its
-journal lines.
-
-| Field | Description |
+| File | Description |
 |---|---|
-| id | Journal line identifier |
-| transaction_id | Financial transaction identifier |
-| transaction_type | Deposit, withdrawal or transfer |
-| description | Transaction description |
-| account_id | Account receiving the posting |
-| debit | Debit amount in IDR |
-| credit | Credit amount in IDR |
-| created_at | Posting timestamp |
+| main.go | Application entry point |
+| database.go | PostgreSQL connection |
+| handlers.go | HTTP API handlers |
+| banking.go | Banking transaction logic |
+| accounting.go | Journal validation and posting |
+| gl.go | General Ledger calculations |
+| accounting_test.go | Automated accounting tests |
+| schema.sql | Database table definitions |
+| seed.sql | Initial accounts and customer data |
+| go.mod | Go module and dependencies |
+| go.sum | Dependency checksums |
+| Dockerfile | Go application container build |
+| docker-compose.yml | Application and database services |
 
-Customer balances are calculated from journal entries. The application
-does not maintain a separate customer balance column.
+## 4. Step 1 — Open Google Cloud Shell
 
-## 5. Accounting Rules
+Open:
 
-### Deposit
+https://shell.cloud.google.com/
 
-Adi deposits Rp10,000,000.
+Wait until the terminal is ready.
 
-| Account | Debit | Credit |
-|---|---:|---:|
-| Cash on Hand | 10,000,000 | - |
-| Customer Deposits - Adi | - | 10,000,000 |
+Check the installed tools:
 
-### Withdrawal
+```bash
+go version
+git --version
+docker --version
+docker compose version
+```
 
-Adi withdraws Rp2,000,000.
+The workshop uses Go 1.23 as its project compatibility requirement. A newer Go version can also be used.
 
-| Account | Debit | Credit |
-|---|---:|---:|
-| Customer Deposits - Adi | 2,000,000 | - |
-| Cash on Hand | - | 2,000,000 |
+## 5. Step 2 — Clone the GitHub Repository
 
-### Transfer
+Clone BankGL:
 
-Adi transfers Rp2,000,000 to Budi.
+```bash
+git clone https://github.com/priandoyo/bankgl.git
+```
 
-| Account | Debit | Credit |
-|---|---:|---:|
-| Customer Deposits - Adi | 2,000,000 | - |
-| Customer Deposits - Budi | - | 2,000,000 |
+Enter the project directory:
 
-Transfers change the customer subledger balances without changing
-the total customer deposits or cash balance.
+```bash
+cd bankgl
+```
 
-## 6. Run with Docker Compose
+Inspect the files:
 
-Requirements:
+```bash
+ls -la
+```
 
-- Git
-- Docker
-- Docker Compose
+The repository contains the Go application, SQL scripts, Docker configuration and documentation.
 
-Clone the repository:
+## 6. Step 3 — Configure GitHub Authentication
 
-    git clone https://github.com/priandoyo/bankgl.git
-    cd bankgl
+During the workshop preparation, GitHub authentication was required to publish code changes from Google Cloud Shell.
 
-Create the environment file:
+This section documents the important lessons.
 
-    cp .env.example .env
+### 6.1 Configure Git Author Identity
+
+Git needs a name and email address to identify the author of a commit.
+
+Configure the name:
+
+```bash
+git config --global user.name "Anjar Priandoyo"
+```
+
+Configure the email:
+
+```bash
+git config --global user.email "YOUR_GITHUB_EMAIL"
+```
+
+Use the email address associated with your GitHub account.
+
+**Important distinction:**
+
+- `git config user.name` identifies the commit author.
+- `git config user.email` identifies the commit author's email.
+- Neither command authenticates you with GitHub.
+
+### 6.2 Authenticate with GitHub CLI
+
+Google Cloud Shell has GitHub CLI available.
+
+Check:
+
+```bash
+gh --version
+```
+
+Start authentication:
+
+```bash
+gh auth login
+```
+
+Follow the interactive prompts:
+
+1. Select GitHub.com.
+2. Select Login with a web browser.
+3. Select HTTPS if asked for the Git protocol.
+4. Copy the one-time authentication code displayed in Cloud Shell.
+5. Open the URL displayed by GitHub CLI, normally:
+
+   https://github.com/login/device
+
+6. Enter the one-time code.
+7. Approve the GitHub authorization request.
+
+Return to Cloud Shell.
+
+Verify authentication:
+
+```bash
+gh auth status
+```
+
+### 6.3 Connect Git to GitHub CLI
+
+Run:
+
+```bash
+gh auth setup-git
+```
+
+This configures Git to use GitHub CLI authentication.
+
+### 6.4 Commit and Push Changes
+
+Check the modified files:
+
+```bash
+git status
+```
+
+Stage the files:
+
+```bash
+git add banking.go go.mod go.sum
+```
+
+Create a commit:
+
+```bash
+git commit -m "Fix build and add Go dependency checksums"
+```
+
+Push to GitHub:
+
+```bash
+git push origin main
+```
+
+### GitHub Authentication Lessons
+
+GitHub no longer supports using an ordinary account password for Git operations over HTTPS.
+
+If authentication fails:
+
+- Do not use your Gmail password as the GitHub password.
+- Use GitHub CLI browser authentication or a supported Personal Access Token.
+- A GitHub username is different from the email used for Git commits.
+- Never share authentication tokens or device codes.
+
+In this workshop, GitHub CLI browser authentication was the preferred solution.
+
+## 7. Step 4 — Generate Go Dependency Checksums
+
+Inspect the Go module:
+
+```bash
+cat go.mod
+```
+
+Generate dependency information:
+
+```bash
+go mod tidy
+```
+
+This command:
+
+- Downloads required Go dependencies.
+- Resolves module requirements.
+- Updates `go.mod` when necessary.
+- Generates `go.sum`.
+
+Inspect the generated files:
+
+```bash
+ls -l go.mod go.sum
+```
+
+Display checksums:
+
+```bash
+cat go.sum
+```
+
+### Understanding go.mod and go.sum
+
+**go.mod**
+
+Defines the Go module and its dependency requirements.
+
+Example:
+
+```go
+module github.com/priandoyo/bankgl
+
+go 1.23
+
+require github.com/jackc/pgx/v5 v5.7.2
+```
+
+It also contains indirect dependencies.
+
+**go.sum**
+
+Contains cryptographic checksums used by Go to verify downloaded module content.
+
+It is not a list of application source code. It is dependency verification information.
+
+Do not manually invent checksum values. Generate them using:
+
+```bash
+go mod tidy
+```
+
+Both `go.mod` and `go.sum` should be committed to GitHub.
+
+## 8. Step 5 — Run Accounting Tests
+
+Run:
+
+```bash
+go test ./...
+```
+
+Expected successful result:
+
+```text
+ok github.com/priandoyo/bankgl
+```
+
+The automated tests validate:
+
+- Balanced debit and credit entries.
+- Invalid journal entries.
+- Negative amounts.
+- Empty journals.
+- Zero-value journals.
+
+### Compilation Issue Encountered
+
+During the workshop preparation, the original `banking.go` contained an invalid reference:
+
+```go
+// Avoid unused imports if this file is edited during the workshop.
+var _ = pgxpool.ErrClosed
+```
+
+This caused:
+
+```text
+./banking.go:306:17: undefined: pgxpool.ErrClosed
+```
+
+The unnecessary reference was removed using:
+
+```bash
+sed -i '/Avoid unused imports if this file is edited during the workshop/d; /var _ = pgxpool.ErrClosed/d' banking.go
+```
+
+The `pgxpool` import was retained because it is required by the `Bank` structure.
+
+Run the tests again:
+
+```bash
+go test ./...
+```
+
+The tests passed successfully.
+
+## 9. Step 6 — Compile the Application
+
+Run:
+
+```bash
+go build ./...
+```
+
+If the command returns to the terminal without errors, the Go application has compiled successfully.
+
+This verifies compilation before container deployment.
+
+## 10. Step 7 — Build and Start Docker Compose
 
 Start the application:
 
-    docker compose up --build -d
+```bash
+docker compose up --build -d
+```
+
+This command:
+
+1. Builds the Go application image.
+2. Downloads PostgreSQL 16 if necessary.
+3. Creates the PostgreSQL container.
+4. Initializes the database using `schema.sql`.
+5. Loads initial data using `seed.sql`.
+6. Starts the BankGL application.
+7. Creates persistent PostgreSQL storage.
 
 Check the containers:
 
-    docker compose ps
+```bash
+docker compose ps
+```
+
+Expected services:
+
+| Container | Service | Port |
+|---|---|---:|
+| bankgl-app | Go application | 8080 |
+| bankgl-db | PostgreSQL | 5432 |
+
+PostgreSQL should show a healthy status.
 
 View application logs:
 
-    docker compose logs -f app
+```bash
+docker compose logs -f app
+```
 
-The API is available at:
+## 11. Step 8 — Test the Initial Customer Data
 
-    http://localhost:8080
+Test the customer API:
 
-## 7. API Reference
-
-### List Customers
-
-    GET /customers
-
-Example:
-
-    curl http://localhost:8080/customers
-
-### Check Balance
-
-    GET /balance/{id}
-
-Example:
-
-    curl http://localhost:8080/balance/C001
-
-### Deposit
-
-    POST /deposit
-
-Example:
-
-    curl -X POST http://localhost:8080/deposit \
-      -H "Content-Type: application/json" \
-      -d '{"account_id":"C001","amount":10000000}'
-
-### Withdrawal
-
-    POST /withdraw
-
-Example:
-
-    curl -X POST http://localhost:8080/withdraw \
-      -H "Content-Type: application/json" \
-      -d '{"account_id":"C001","amount":2000000}'
-
-### Transfer
-
-    POST /transfer
-
-Example:
-
-    curl -X POST http://localhost:8080/transfer \
-      -H "Content-Type: application/json" \
-      -d '{"from_account_id":"C001","to_account_id":"C002","amount":2000000}'
-
-### General Ledger Balances
-
-    GET /gl/balances
-
-Example:
-
-    curl http://localhost:8080/gl/balances
-
-## 8. Three-Day Banking Simulation
-
-The workshop uses eight transactions.
-
-### Day 1: Deposits
-
-1. Adi deposits Rp10,000,000.
-2. Budi deposits Rp5,000,000.
-3. Citra deposits Rp15,000,000.
+```bash
+curl http://localhost:8080/customers
+```
 
 Expected result:
 
+```json
+[
+  {
+    "account_id": "C001",
+    "name": "Adi",
+    "balance": 0
+  },
+  {
+    "account_id": "C002",
+    "name": "Budi",
+    "balance": 0
+  },
+  {
+    "account_id": "C003",
+    "name": "Citra",
+    "balance": 0
+  }
+]
+```
+
+The initial database contains three customers:
+
+| Account ID | Customer |
+|---|---|
+| C001 | Adi |
+| C002 | Budi |
+| C003 | Citra |
+
+Two GL accounts are also created:
+
+| Account ID | Account | Type |
+|---|---|---|
+| GL-CASH | Cash on Hand | Asset |
+| GL-DEPOSITS | Customer Deposits | Liability |
+
+## 12. Step 9 — Day 1: Customer Deposits
+
+Simulate three customer deposits.
+
+### Transaction 1 — Adi deposits Rp10 million
+
+```bash
+curl -X POST http://localhost:8080/deposit \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C001","amount":10000000}'
+```
+
+### Transaction 2 — Budi deposits Rp5 million
+
+```bash
+curl -X POST http://localhost:8080/deposit \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C002","amount":5000000}'
+```
+
+### Transaction 3 — Citra deposits Rp15 million
+
+```bash
+curl -X POST http://localhost:8080/deposit \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C003","amount":15000000}'
+```
+
+### Verify Customer Balances
+
+```bash
+curl http://localhost:8080/customers
+```
+
+Expected:
+
 | Customer | Balance |
 |---|---:|
-| Adi | 10,000,000 |
-| Budi | 5,000,000 |
-| Citra | 15,000,000 |
-| Total | 30,000,000 |
+| Adi | Rp10,000,000 |
+| Budi | Rp5,000,000 |
+| Citra | Rp15,000,000 |
+| **Total** | **Rp30,000,000** |
 
-GL:
+### Verify General Ledger
 
-- Cash on Hand: Rp30,000,000
-- Customer Deposits: Rp30,000,000
+```bash
+curl http://localhost:8080/gl/balances
+```
 
-### Day 2: Transfers
+Expected:
 
-1. Adi transfers Rp2,000,000 to Budi.
-2. Budi transfers Rp1,000,000 to Citra.
-3. Citra transfers Rp3,000,000 to Adi.
+| Account | Type | Balance |
+|---|---|---:|
+| Cash on Hand | Asset | Rp30,000,000 |
+| Customer Deposits | Liability | Rp30,000,000 |
 
-Expected result:
+Accounting explanation:
+
+When customers deposit money:
+
+- Debit Cash on Hand.
+- Credit the respective customer subledger account.
+
+The bank receives cash and creates an equivalent liability to its customers.
+
+## 13. Step 10 — Day 2: Internal Transfers
+
+Simulate three transfers.
+
+### Transaction 4 — Adi transfers Rp2 million to Budi
+
+```bash
+curl -X POST http://localhost:8080/transfer \
+  -H "Content-Type: application/json" \
+  -d '{"from_account_id":"C001","to_account_id":"C002","amount":2000000}'
+```
+
+### Transaction 5 — Budi transfers Rp1 million to Citra
+
+```bash
+curl -X POST http://localhost:8080/transfer \
+  -H "Content-Type: application/json" \
+  -d '{"from_account_id":"C002","to_account_id":"C003","amount":1000000}'
+```
+
+### Transaction 6 — Citra transfers Rp3 million to Adi
+
+```bash
+curl -X POST http://localhost:8080/transfer \
+  -H "Content-Type: application/json" \
+  -d '{"from_account_id":"C003","to_account_id":"C001","amount":3000000}'
+```
+
+### Verify Customer Balances
+
+```bash
+curl http://localhost:8080/customers
+```
+
+Expected:
 
 | Customer | Balance |
 |---|---:|
-| Adi | 11,000,000 |
-| Budi | 6,000,000 |
-| Citra | 13,000,000 |
-| Total | 30,000,000 |
+| Adi | Rp11,000,000 |
+| Budi | Rp6,000,000 |
+| Citra | Rp13,000,000 |
+| **Total** | **Rp30,000,000** |
 
-GL:
+### Verify General Ledger
 
-- Cash on Hand: Rp30,000,000
-- Customer Deposits: Rp30,000,000
+```bash
+curl http://localhost:8080/gl/balances
+```
 
-### Day 3: Withdrawals
+Expected:
 
-1. Adi withdraws Rp2,000,000.
-2. Citra withdraws Rp8,000,000.
+- Cash on Hand: Rp30 million.
+- Customer Deposits: Rp30 million.
+- Balanced: true.
 
-Expected result:
+Accounting explanation:
+
+For an internal transfer:
+
+- Debit the sender's customer subledger account.
+- Credit the receiver's customer subledger account.
+
+The bank's total cash and total customer deposit liability remain unchanged.
+
+## 14. Step 11 — Day 3: Customer Withdrawals
+
+Simulate two withdrawals.
+
+### Transaction 7 — Adi withdraws Rp2 million
+
+```bash
+curl -X POST http://localhost:8080/withdraw \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C001","amount":2000000}'
+```
+
+### Transaction 8 — Citra withdraws Rp8 million
+
+```bash
+curl -X POST http://localhost:8080/withdraw \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C003","amount":8000000}'
+```
+
+### Verify Customer Balances
+
+```bash
+curl http://localhost:8080/customers
+```
+
+Expected:
 
 | Customer | Balance |
 |---|---:|
-| Adi | 9,000,000 |
-| Budi | 6,000,000 |
-| Citra | 5,000,000 |
-| Total | 20,000,000 |
+| Adi | Rp9,000,000 |
+| Budi | Rp6,000,000 |
+| Citra | Rp5,000,000 |
+| **Total** | **Rp20,000,000** |
 
-GL:
+### Verify General Ledger
 
-- Cash on Hand: Rp20,000,000
-- Customer Deposits: Rp20,000,000
+```bash
+curl http://localhost:8080/gl/balances
+```
 
-## 9. Accounting Tests
+Expected:
 
-Run the automated accounting tests:
+| Account | Type | Balance |
+|---|---|---:|
+| Cash on Hand | Asset | Rp20,000,000 |
+| Customer Deposits | Liability | Rp20,000,000 |
 
-    docker compose run --rm app sh -c "true"
+Accounting explanation:
 
-For tests on a machine with Go installed:
+When customers withdraw money:
 
-    go test ./...
+- Debit the customer subledger account.
+- Credit Cash on Hand.
 
-Tests validate:
+Both the bank's cash asset and its liability to the customer decrease.
 
-- Balanced debit and credit entries
-- Invalid journal entries
-- Negative amounts
-- Empty journals
-- Zero-value journals
+## 15. Step 12 — Inspect the PostgreSQL Database
 
-## 10. Data Persistence
+Enter PostgreSQL from the Cloud Shell terminal:
 
-The Go application runs in a container. PostgreSQL stores persistent
-data in the Docker volume named bankgl_data.
+```bash
+docker compose exec db psql -U bankgl -d bankgl
+```
 
-Restarting the application does not remove customer accounts or
-transaction records.
+The PostgreSQL prompt should appear:
 
-To stop the services:
+```text
+bankgl=#
+```
 
-    docker compose down
+### SQL 1 — Inspect Individual Journal Entries
 
-To stop services and permanently reset the database:
+Run:
 
-    docker compose down -v
+```sql
+SELECT
+    transaction_id,
+    transaction_type,
+    description,
+    account_id,
+    debit,
+    credit
+FROM transactions
+ORDER BY created_at, id;
+```
 
-The reset command deletes the database volume. It should only be used
-when you want to start the simulation again from the initial seed data.
+Expected: 16 journal lines.
 
-## 11. Important Limitations
+Each financial transaction generates two accounting journal entries.
 
-BankGL is a simplified educational simulation, not a production
-banking platform.
+Example: Adi deposits Rp10 million.
 
-It does not implement:
+| Account | Debit | Credit |
+|---|---:|---:|
+| GL-CASH | 10,000,000 | 0 |
+| C001 | 0 | 10,000,000 |
 
-- Authentication and authorization
-- Maker-checker approval
-- Interest calculation
-- Loan management
-- Payment network integration
-- Full chart of accounts
-- Period closing
-- Reversal workflows
-- Regulatory reporting
-- Full audit and reconciliation controls
+Example: Adi transfers Rp2 million to Budi.
 
-The Customer Deposits GL balance is calculated from the customer
-subledger rather than independently posted to a separate control
-account.
+| Account | Debit | Credit |
+|---|---:|---:|
+| C001 | 2,000,000 | 0 |
+| C002 | 0 | 2,000,000 |
 
-The simulation also assumes that all customer deposits are backed
-by cash. It excludes bank capital, other assets, expenses and other
-liabilities.
+Example: Adi withdraws Rp2 million.
 
-## 12. Learning Objectives
+| Account | Debit | Credit |
+|---|---:|---:|
+| C001 | 2,000,000 | 0 |
+| GL-CASH | 0 | 2,000,000 |
 
-By running BankGL, participants can understand:
+**Purpose of SQL 1:** Inspect the actual accounting journal records and understand how each banking transaction is posted.
 
-1. How a Core Banking API processes a transaction.
-2. How banking transactions produce double-entry journals.
-3. How PostgreSQL stores persistent financial records.
-4. How customer subledger balances are calculated.
-5. How General Ledger balances are derived.
-6. How debit and credit validation supports accounting integrity.
-7. How Docker Compose runs an application and its database.
+### SQL 2 — Validate Double-Entry Accounting
+
+Run:
+
+```sql
+SELECT
+    transaction_id,
+    transaction_type,
+    SUM(debit) AS total_debit,
+    SUM(credit) AS total_credit,
+    SUM(debit) = SUM(credit) AS balanced
+FROM transactions
+GROUP BY transaction_id, transaction_type
+ORDER BY transaction_type, transaction_id;
+```
+
+Expected: Eight rows, each showing:
+
+```text
+balanced = t
+```
+
+Explanation:
+
+| SQL component | Purpose |
+|---|---|
+| SUM(debit) | Calculate total debit |
+| SUM(credit) | Calculate total credit |
+| GROUP BY | Group journal lines by transaction |
+| = | Compare debit and credit |
+| balanced | Show whether the transaction is balanced |
+
+**Purpose of SQL 2:** Validate that every financial transaction follows the double-entry accounting principle.
+
+### Difference Between SQL 1 and SQL 2
+
+| Aspect | SQL 1 | SQL 2 |
+|---|---|---|
+| Purpose | Inspect journal entries | Validate journal entries |
+| Output | Individual journal lines | Aggregated totals |
+| Detail | Account-level | Transaction-level |
+| Uses SUM | No | Yes |
+| Uses GROUP BY | No | Yes |
+| Main question | What was recorded? | Is it balanced? |
+
+In simple terms:
+
+- SQL 1 is an accounting journal viewer.
+- SQL 2 is an accounting reconciliation check.
+
+### Exit PostgreSQL
+
+```sql
+\q
+```
+
+This returns you to the Google Cloud Shell terminal.
+
+## 16. Step 13 — Final Reconciliation
+
+The eight banking transactions generated:
+
+| Transaction Type | Number of Transactions | Journal Lines |
+|---|---:|---:|
+| Deposit | 3 | 6 |
+| Transfer | 3 | 6 |
+| Withdrawal | 2 | 4 |
+| **Total** | **8** | **16** |
+
+### Final Customer Balances
+
+| Customer | Balance |
+|---|---:|
+| Adi | Rp9,000,000 |
+| Budi | Rp6,000,000 |
+| Citra | Rp5,000,000 |
+| **Total** | **Rp20,000,000** |
+
+### Final General Ledger
+
+| Account | Type | Balance |
+|---|---|---:|
+| Cash on Hand | Asset | Rp20,000,000 |
+| Customer Deposits | Liability | Rp20,000,000 |
+
+### Accounting Equation
+
+Assets = Liabilities
+
+Rp20,000,000 = Rp20,000,000
+
+The General Ledger reconciliation is successful.
+
+Every individual transaction also satisfies:
+
+Total Debit = Total Credit.
+
+## 17. Step 14 — Test an Invalid Transaction (Optional)
+
+An additional demonstration is to test insufficient funds.
+
+Citra has only Rp5 million remaining.
+
+Attempt to withdraw Rp10 million:
+
+```bash
+curl -X POST http://localhost:8080/withdraw \
+  -H "Content-Type: application/json" \
+  -d '{"account_id":"C003","amount":10000000}'
+```
+
+Expected behavior:
+
+The application should reject the withdrawal because the customer does not have sufficient funds.
+
+Check the balance again:
+
+```bash
+curl http://localhost:8080/balance/C003
+```
+
+It should remain Rp5 million.
+
+This demonstrates transaction validation and protection against an overdraft in the simplified application.
+
+## 18. Step 15 — Stop and Restart the Application
+
+Stop the application and database containers:
+
+```bash
+docker compose down
+```
+
+This stops the containers but preserves the named PostgreSQL volume.
+
+Start again:
+
+```bash
+docker compose up -d
+```
+
+Check:
+
+```bash
+docker compose ps
+```
+
+The customer accounts and transaction records should remain available.
+
+To permanently reset the simulation:
+
+```bash
+docker compose down -v
+```
+
+**Warning:** This command deletes the PostgreSQL data volume. Use it only when you want to reset the database and start again from the initial seed data.
+
+## 19. Key Lessons Learned
+
+### Lesson 1 — Core Banking and Accounting Are Different
+
+Core Banking processes the customer transaction.
+
+The Accounting Engine translates that transaction into debit and credit entries.
+
+The General Ledger aggregates accounting records into financial account balances.
+
+### Lesson 2 — A Banking Transaction Generates Accounting Entries
+
+A transaction is not simply an update to a customer balance.
+
+It creates journal entries that represent the financial impact of the transaction.
+
+### Lesson 3 — Customer Subledger and General Ledger
+
+Customer accounts represent individual customer balances.
+
+The General Ledger represents broader accounting accounts.
+
+In this simulation, Customer Deposits is calculated from the customer subledger rather than being posted independently as a separate control-account journal entry.
+
+### Lesson 4 — Double-Entry Accounting
+
+Every financial transaction must have equal debit and credit amounts.
+
+This is the fundamental accounting integrity principle demonstrated by the workshop.
+
+### Lesson 5 — SQL Supports Accounting Verification
+
+SQL 1 helps inspect individual accounting records.
+
+SQL 2 helps verify debit-credit equality.
+
+Together, they demonstrate how database queries support accounting reconciliation.
+
+### Lesson 6 — Ephemeral Compute and Persistent Storage
+
+The Go application runs inside a Docker container.
+
+PostgreSQL stores its data in a persistent Docker volume.
+
+The application container can be stopped and recreated without losing database records.
+
+This demonstrates:
+
+**Ephemeral Compute, Persistent Storage.**
+
+### Lesson 7 — Go Dependency Management
+
+`go.mod` defines module dependencies.
+
+`go.sum` provides dependency verification checksums.
+
+Use `go mod tidy` to maintain these files.
+
+### Lesson 8 — Git and GitHub Authentication
+
+Git author identity and GitHub authentication are different concepts.
+
+Git configuration identifies the commit author, while GitHub CLI authenticates the user to access the repository.
+
+Browser-based authentication through `gh auth login` is a convenient approach in Google Cloud Shell.
 
 ---
 
-BankGL - Core Banking and General Ledger Simulation.
+## 20. Workshop Completion Checklist
+
+| Activity | Result |
+|---|---|
+| Clone GitHub repository | Completed |
+| Configure GitHub authentication | Completed |
+| Generate go.sum | Completed |
+| Run Go accounting tests | Passed |
+| Compile Go application | Passed |
+| Build Docker application | Passed |
+| Start PostgreSQL | Healthy |
+| Start BankGL API | Running |
+| Retrieve customer data | Passed |
+| Execute 3 deposits | Passed |
+| Execute 3 transfers | Passed |
+| Execute 2 withdrawals | Passed |
+| Inspect PostgreSQL journals | 16 lines |
+| Validate debit and credit | 8/8 balanced |
+| Reconcile General Ledger | Passed |
+
+---
+
+## 21. Important Limitations
+
+BankGL is a simplified educational simulation, not a production banking platform.
+
+It does not implement:
+
+- Authentication and authorization.
+- Maker-checker approval.
+- Interest calculation.
+- Loan management.
+- Payment network integration.
+- Full chart of accounts.
+- Period closing.
+- Reversal workflows.
+- Regulatory reporting.
+- Full audit and reconciliation controls.
+
+The Customer Deposits GL balance is calculated from customer subledger entries rather than independently posted to a separate control account.
+
+The simulation assumes customer deposits are backed by cash and excludes bank capital, other assets, expenses and other liabilities.
+
+---
+
+## 22. Final Takeaway
+
+BankGL demonstrates the relationship between Core Banking, Accounting Engine, Customer Subledger and General Ledger.
+
+The workshop takes participants through a complete transaction lifecycle:
+
+**Customer Transaction → Accounting Journal → PostgreSQL → General Ledger → Reconciliation**
+
+The final simulation demonstrates eight banking transactions, 16 accounting journal lines, and successful debit-credit validation.
+
+**BankGL — Core Banking and General Ledger Simulation.**
