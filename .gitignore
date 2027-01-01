@@ -1,0 +1,16 @@
+# Environment files
+.env
+
+# Go build outputs
+/bankgl
+*.exe
+*.out
+
+# Test outputs
+coverage.out
+*.test
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
