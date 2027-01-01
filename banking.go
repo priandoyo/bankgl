@@ -302,5 +302,3 @@ func accountBalance(ctx context.Context, tx pgx.Tx, accountID string) (int64, er
 	return balance, err
 }
 
-// Avoid unused imports if this file is edited during the workshop.
-var _ = pgxpool.ErrClosed
