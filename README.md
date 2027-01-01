@@ -2,7 +2,6 @@
 
 A hands-on banking application built with Go, PostgreSQL and Docker Compose.
 
-**Workshop duration:** Approximately 45 minutes  
 **Environment:** Google Cloud Shell  
 **Repository:** https://github.com/priandoyo/bankgl
 
